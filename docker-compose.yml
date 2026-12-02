@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_PATH: /app/data/studio.db
+    volumes:
+      - studio-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  studio-data:
