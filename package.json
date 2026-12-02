@@ -1,0 +1,23 @@
+{
+  "name": "flyrank-capstone-social-studio",
+  "version": "1.0.0",
+  "description": "Social Media Studio: one blog post in, an approved, idempotently scheduled multi-platform campaign out.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "worker": "node src/worker.js",
+    "seed": "node scripts/seed.js",
+    "test": "node --test test/studio.test.js",
+    "demo:crash": "node scripts/demo-crash.js"
+  },
+  "author": "Abdullah Asif",
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
