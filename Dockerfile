@@ -7,4 +7,4 @@ COPY scripts ./scripts
 COPY sample ./sample
 ENV DB_PATH=/app/data/studio.db
 EXPOSE 3000
-CMD ["node", "src/server.js"]
+CMD ["node", "--disable-warning=ExperimentalWarning", "src/server.js"]

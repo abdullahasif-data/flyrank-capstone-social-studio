@@ -51,7 +51,7 @@ Seed sample data (in a second terminal):
 npm run seed                # ingests sample/post.md and generates 3 draft variants
 ```
 
-Or with Docker: `docker compose up --build` then `docker compose exec app npm run seed`.
+Or with Docker (optional, needs Docker Desktop running): `docker compose up --build` then `docker compose exec app npm run seed`.
 
 Other commands: `npm test` (14 tests covering every probe) · `npm run demo:crash` (kill-and-restart
 proof, uses its own DB and mocks only) · `npm run worker` (standalone worker; start the API with
