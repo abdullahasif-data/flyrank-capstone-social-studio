@@ -31,7 +31,7 @@ const env = {
 
 function runWorker(extraEnv, stopWhenIdleMs) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join(root, 'src', 'worker.js')], { env: { ...env, ...extraEnv }, cwd: root });
+    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(root, 'src', 'worker.js')], { env: { ...env, ...extraEnv }, cwd: root });
     let idleTimer = null;
     const onLine = (d) => {
       process.stdout.write(`    ${d.toString().trim().split('\n').join('\n    ')}\n`);

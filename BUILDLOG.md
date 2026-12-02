@@ -31,6 +31,10 @@ Honest record of how AI was used on this capstone.
   in the intent row.
 - The worker log did not say when a job was reconciled after a crash, so the demo output was
   unclear. Added "(reconciled after crash, not re-sent)" to the log line.
+- The first version used the `better-sqlite3` package. It installed fine on my machine, but a
+  fresh clone failed `npm ci` because it tried to compile native code and needed Visual Studio
+  build tools. A reviewer would have hit that. Switched to Node's built-in `node:sqlite`
+  (Node 22.13+), so there are no native dependencies, and re-ran all tests and the crash demo.
 - A shell heredoc used to write these docs broke on quoting; the files were written directly instead.
 
 ## Decisions I own

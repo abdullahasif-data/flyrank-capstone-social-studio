@@ -4,7 +4,7 @@ One blog post in → one variant per platform (Telegram, X-style, LinkedIn-style
 each variant → a durable scheduler publishes each approved variant **exactly once** through one
 `SocialPublisher` adapter interface. Telegram is the real free target; X and LinkedIn are mock adapters.
 
-FlyRank Internship · Backend Track · Capstone. Stack: Node.js 20+ · Express · SQLite (better-sqlite3).
+FlyRank Internship · Backend Track · Capstone. Stack: Node.js 22.13+ · Express · SQLite (built-in `node:sqlite`, no native build step).
 No Redis, no paid services, no AI required (template generator).
 
 ## Architecture
@@ -35,7 +35,7 @@ Details, data model and the publish algorithm: [DESIGN.md](DESIGN.md). Proofs: [
 
 ## Run it
 
-Requires Node.js 20 or newer (tested on Node 24, Windows 11).
+Requires Node.js 22.13 or newer (tested on Node 24.14, Windows 11). Check with `node -v`.
 
 ```bash
 git clone https://github.com/abdullahasif-data/flyrank-capstone-social-studio.git
