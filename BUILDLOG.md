@@ -35,6 +35,10 @@ Honest record of how AI was used on this capstone.
   fresh clone failed `npm ci` because it tried to compile native code and needed Visual Studio
   build tools. A reviewer would have hit that. Switched to Node's built-in `node:sqlite`
   (Node 22.13+), so there are no native dependencies, and re-ran all tests and the crash demo.
+- I planned Telegram as the real target, but Telegram would not let me create an account (sign-up
+  failed on both phone and laptop). The brief also allows a Discord webhook, so a `DiscordPublisher`
+  was added and made the default. Nothing outside the adapter registry, config and profiles changed,
+  which is the adapter seam doing its job. Telegram stays as an optional adapter.
 - A shell heredoc used to write these docs broke on quoting; the files were written directly instead.
 
 ## Decisions I own

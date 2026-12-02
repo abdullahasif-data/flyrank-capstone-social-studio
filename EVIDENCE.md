@@ -19,8 +19,11 @@ One proof per Requirements box. All output below is real, captured on Windows 11
 ✔ Telegram definite error (400) -> recorded as failed and retried later with backoff
 ✔ probe 6: swapping telegram -> mock_x in config publishes the same campaign via the mock
 ✔ every adapter implements the SocialPublisher interface
-ℹ tests 14
-ℹ pass 14
+✔ probe 4 (Discord): real webhook adapter publishes and the record links to the live message
+✔ Discord: definite error retries later; timeout parks for review without re-sending
+✔ probe 6 (Discord): swapping discord -> mock_x in config publishes via the mock
+ℹ tests 17
+ℹ pass 17
 ℹ fail 0
 ```
 
@@ -31,7 +34,7 @@ Tests: `probe 1: ingest a post -> one valid variant per configured platform`,
 ```
 $ npm run seed
 Seeded post #1: "Why Idempotent Publishing Matters for Social Media Teams"
-  variant #1  telegram  draft  (283 chars)
+  variant #1  discord   draft  (345 chars)
   variant #2  x         draft  (154 chars)
   variant #3  linkedin  draft  (685 chars)
 ```
@@ -62,9 +65,10 @@ Also tested: `an unapproved variant never goes out, even if a schedule row exist
 re-checks the status at publish time and records `refused_not_approved`.
 
 ## 4. Adapter layer — one interface, one real target, two mocks; swap = config only
-Test: `every adapter implements the SocialPublisher interface` (telegram, mock_x, mock_linkedin).
-Test: `probe 6: swapping telegram -> mock_x in config publishes the same campaign via the mock`.
-Live run after restarting with `PUBLISHER_TELEGRAM=mock_x` (no code change):
+Test: `every adapter implements the SocialPublisher interface` (discord, telegram, mock_x, mock_linkedin).
+Test: `probe 6 (Discord): swapping discord -> mock_x in config publishes via the mock` (and the same for telegram).
+Live run (recorded before Discord became the default, using the telegram platform) after restarting with
+`PUBLISHER_TELEGRAM=mock_x`, no code change. The same swap works with `PUBLISHER_DISCORD=mock_x`:
 ```
 Adapters: telegram->mock_x, x->mock_x, linkedin->mock_linkedin
 [worker DESKTOP-5DO80A9:23948] schedule 3: published -> http://localhost:3077/mock/mock_x#post-2
@@ -77,12 +81,12 @@ GET /api/history
 │ 2  │ 1        │ 'x'        │ 'mock_x'   │ 'duplicate_skipped' │ 'http://localhost:3077/mock/mock_x#post-1' │
 │ 1  │ 1        │ 'x'        │ 'mock_x'   │ 'success'           │ 'http://localhost:3077/mock/mock_x#post-1' │
 ```
-Real adapter: test `probe 4: real adapter (Telegram) publishes and the record links to the live message`
-runs the real `TelegramPublisher` code against a local fake Bot API and asserts the stored link
-`https://t.me/my_channel/41`.
+Real adapter: test `probe 4 (Discord): real webhook adapter publishes and the record links to the live message`
+runs the real `DiscordPublisher` code against a local fake webhook and asserts the stored link
+`https://discord.com/channels/111/222/9001` (Telegram has the same test with a `https://t.me/...` link).
 
-**Live Telegram proof:** _TODO — after setting `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` in `.env`,
-approve + schedule the telegram variant and paste the `/history` row and the `https://t.me/...` link here._
+**Live Discord proof:** _TODO — after setting `DISCORD_WEBHOOK_URL` in `.env`, approve + schedule the
+discord variant and paste the `/history` row and the `https://discord.com/channels/...` link here._
 
 ## 5. Idempotent publish — same variant + slot never posts twice
 Tests: `idempotent publish: repeated publish-now calls create exactly one post`,
@@ -98,7 +102,8 @@ History for schedule 1: `success`, `duplicate_skipped`, `duplicate_skipped` — 
 ## 6. Durable scheduling — worker restart mid-batch, zero duplicates
 Tests: `probe 5: worker crash after send, before recording -> restart reconciles, zero duplicates`,
 `mid-batch crash: a restarted worker finishes the remaining jobs once each`,
-`Telegram timeout = unknown outcome -> parked for review, never re-sent automatically`.
+`Telegram timeout = unknown outcome -> parked for review, never re-sent automatically`,
+`Discord: definite error retries later; timeout parks for review without re-sending`.
 ```
 $ npm run demo:crash
 1) Scheduled 6 approved variants (due now): 1, 2, 3, 4, 5, 6
