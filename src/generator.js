@@ -77,6 +77,18 @@ const templates = {
     body += `${link}\n\nWhat is your experience with this? Share it in the comments.`;
     return `${fit(body, 3000 - length(tags) - 2)}\n\n${tags}`;
   },
+  discord(post, ctx) {
+    const tags = ctx.keywords.slice(0, 3).map(tag).join(' ');
+    const summary = fit(ctx.sentences.slice(0, 3).join(' ') || ctx.plain, 1200);
+    const link = post.source_url ? `
+
+Read more: <${post.source_url}>` : '';
+    return `**${post.title}**
+
+${summary}${link}
+
+${tags}`;
+  },
   telegram(post, ctx) {
     const tags = ctx.keywords.slice(0, 2).map(tag).join(' ');
     const summary = fit(ctx.sentences.slice(0, 2).join(' ') || ctx.plain, 900);

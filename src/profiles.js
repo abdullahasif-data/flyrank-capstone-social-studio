@@ -32,6 +32,19 @@ const profiles = {
       bannedPhrases: [...SPAM_PHRASES, 'lol', 'lmao', 'omg', 'wtf', 'bro', 'gonna', 'wanna'],
     },
   },
+  discord: {
+    label: 'Discord channel post',
+    maxLength: 2000, // Discord's hard limit for message content
+    minHashtags: 0,
+    maxHashtags: 3,
+    tone: {
+      name: 'friendly',
+      maxExclamations: 3,
+      maxEmoji: 5,
+      allowShouting: false,
+      bannedPhrases: [...SPAM_PHRASES, 'wtf', '@everyone', '@here'],
+    },
+  },
   telegram: {
     label: 'Telegram channel post',
     maxLength: 4096,

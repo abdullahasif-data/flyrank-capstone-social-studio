@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
-const { SAMPLE, startApi, fakeTelegram, approvedSchedule } = require('./helpers');
+const { SAMPLE, startApi, fakeTelegram, fakeDiscord, approvedSchedule } = require('./helpers');
 const { publishSchedule } = require('../src/publish');
 const { runOnce } = require('../src/worker');
 const { validateVariant } = require('../src/validate');
@@ -21,13 +21,13 @@ test('probe 1: ingest a post -> one valid variant per configured platform', asyn
     const gen = await api.call('POST', `/api/posts/${post.body.id}/generate`, {});
     assert.equal(gen.status, 201);
     assert.deepEqual(gen.body.blocked, []);
-    assert.deepEqual(gen.body.variants.map((v) => v.platform).sort(), ['linkedin', 'telegram', 'x']);
+    assert.deepEqual(gen.body.variants.map((v) => v.platform).sort(), ['discord', 'linkedin', 'telegram', 'x']);
     for (const v of gen.body.variants) {
       assert.equal(v.status, 'draft');
       assert.ok(validateVariant(v.platform, v.text).ok, `${v.platform} variant must pass its profile`);
     }
     const texts = new Set(gen.body.variants.map((v) => v.text));
-    assert.equal(texts.size, 3, 'variants differ per platform');
+    assert.equal(texts.size, 4, 'variants differ per platform');
   } finally { await api.close(); }
 });
 
@@ -256,4 +256,51 @@ test('every adapter implements the SocialPublisher interface', () => {
     assert.equal(typeof p.lookup, 'function');
     assert.equal(p.name, name);
   }
+});
+
+test('probe 4 (Discord): real webhook adapter publishes and the record links to the live message', async () => {
+  const dc = await fakeDiscord('ok');
+  const api = await startApi({ publishers: { discord: 'discord' }, discord: { webhookUrl: dc.webhookUrl } });
+  try {
+    const { schedule, variant } = await approvedSchedule(api, 'discord', { in_minutes: -1 });
+    const results = await runOnce(api.db, api.config, { workerId: 'test' });
+    assert.equal(results[0].outcome, 'published');
+    assert.equal(dc.calls, 1);
+    assert.equal(dc.contents[0], variant.text);
+    const detail = (await api.call('GET', `/api/schedules/${schedule.id}`)).body;
+    assert.equal(detail.status, 'done');
+    assert.equal(detail.delivery.external_url, 'https://discord.com/channels/111/222/9001');
+    // Repeat: still exactly one Discord message.
+    assert.equal((await api.call('POST', `/api/schedules/${schedule.id}/publish-now`)).body.outcome, 'already_published');
+    assert.equal(dc.calls, 1);
+  } finally { await api.close(); await dc.close(); }
+});
+
+test('Discord: definite error retries later; timeout parks for review without re-sending', async () => {
+  const dc = await fakeDiscord('error400');
+  const api = await startApi({ publishers: { discord: 'discord' }, discord: { webhookUrl: dc.webhookUrl, timeoutMs: 200 } });
+  try {
+    const { schedule } = await approvedSchedule(api, 'discord', { in_minutes: -1 });
+    assert.equal((await runOnce(api.db, api.config, { workerId: 'w1' }))[0].outcome, 'failed');
+    assert.match(api.db.prepare('SELECT last_error FROM schedules WHERE id = ?').get(schedule.id).last_error, /empty message/);
+    dc.mode = 'hang';
+    api.db.prepare("UPDATE schedules SET run_at = ? WHERE id = ?").run(new Date(Date.now() - 1000).toISOString(), schedule.id);
+    assert.equal((await runOnce(api.db, api.config, { workerId: 'w2' }))[0].outcome, 'needs_review');
+    assert.equal((await runOnce(api.db, api.config, { workerId: 'w3' })).length, 0);
+    assert.equal(dc.calls, 2, 'one rejected call + one unknown call, never a blind re-send');
+  } finally { await api.close(); await dc.close(); }
+});
+
+test('probe 6 (Discord): swapping discord -> mock_x in config publishes via the mock', async () => {
+  const dc = await fakeDiscord('ok');
+  const api = await startApi({ publishers: { discord: 'discord' }, discord: { webhookUrl: dc.webhookUrl } });
+  try {
+    const { variant } = await approvedSchedule(api, 'discord', { slot_at: '2030-01-01T10:00:00Z' });
+    api.config.publishers.discord = 'mock_x'; // configuration change only
+    const s = (await api.call('POST', `/api/variants/${variant.id}/schedule`, { slot_at: '2030-01-02T10:00:00Z' })).body.schedule;
+    const r = (await api.call('POST', `/api/schedules/${s.id}/publish-now`)).body;
+    assert.equal(r.outcome, 'published');
+    assert.equal(r.delivery.adapter, 'mock_x');
+    assert.equal(dc.calls, 0);
+  } finally { await api.close(); await dc.close(); }
 });

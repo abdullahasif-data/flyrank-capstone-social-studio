@@ -12,8 +12,9 @@ function makeConfig(overrides = {}) {
   return {
     ...baseConfig,
     baseUrl: 'http://localhost:0',
-    platforms: ['telegram', 'x', 'linkedin'],
-    publishers: { telegram: 'mock_x', x: 'mock_x', linkedin: 'mock_linkedin', ...(overrides.publishers || {}) },
+    platforms: ['discord', 'telegram', 'x', 'linkedin'],
+    publishers: { discord: 'mock_x', telegram: 'mock_x', x: 'mock_x', linkedin: 'mock_linkedin', ...(overrides.publishers || {}) },
+    discord: { webhookUrl: '', timeoutMs: 500, ...(overrides.discord || {}) },
     telegram: { token: 'TEST', chatId: '@test_channel', apiBase: 'http://127.0.0.1:1', timeoutMs: 500, ...(overrides.telegram || {}) },
     worker: { ...baseConfig.worker, leaseMs: 60000, maxAttempts: 5, delayBetweenJobsMs: 0, crashAfterSends: 0, ...(overrides.worker || {}) },
   };
@@ -61,6 +62,32 @@ async function fakeTelegram(mode = 'ok') {
   return state;
 }
 
+/** A fake Discord webhook (POST executes, GET returns the webhook object). */
+async function fakeDiscord(mode = 'ok') {
+  const state = { calls: 0, mode, contents: [] };
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      res.setHeader('content-type', 'application/json');
+      if (req.method === 'GET') return res.end(JSON.stringify({ id: '555', guild_id: '111', channel_id: '222' }));
+      state.calls += 1;
+      if (state.mode === 'hang') return undefined;
+      if (state.mode === 'error400') {
+        res.statusCode = 400;
+        return res.end(JSON.stringify({ message: 'Cannot send an empty message', code: 50006 }));
+      }
+      if (!req.url.includes('wait=true')) { res.statusCode = 204; return res.end(); }
+      state.contents.push(JSON.parse(body).content);
+      return res.end(JSON.stringify({ id: String(9000 + state.calls), channel_id: '222', content: JSON.parse(body).content }));
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  state.webhookUrl = `http://127.0.0.1:${server.address().port}/api/webhooks/555/secret-token`;
+  state.close = () => { server.closeAllConnections?.(); return new Promise((r) => server.close(r)); };
+  return state;
+}
+
 /** Ingest sample, generate, approve the variant for `platform`, schedule it. */
 async function approvedSchedule(api, platform = 'x', slot = { slot_at: '2030-01-01T10:00:00Z' }) {
   const post = (await api.call('POST', '/api/posts', { markdown: SAMPLE })).body;
@@ -71,4 +98,4 @@ async function approvedSchedule(api, platform = 'x', slot = { slot_at: '2030-01-
   return { post, variant: v, schedule: sched };
 }
 
-module.exports = { SAMPLE, makeConfig, startApi, fakeTelegram, approvedSchedule };
+module.exports = { SAMPLE, makeConfig, startApi, fakeTelegram, fakeDiscord, approvedSchedule };

@@ -28,6 +28,7 @@ function createApp({ db, config }) {
 
   app.get('/api/config', (req, res) => res.json({
     platforms: config.platforms, publishers: config.publishers, adapters: adapterNames(), profiles,
+    discord_configured: Boolean(config.discord.webhookUrl),
     telegram_configured: Boolean(config.telegram.token && config.telegram.chatId),
   }));
 

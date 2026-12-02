@@ -9,14 +9,20 @@ const config = {
   dbPath: process.env.DB_PATH || './data/studio.db',
 
   // Which platforms get a variant when a post is generated.
-  platforms: (process.env.PLATFORMS || 'telegram,x,linkedin')
+  platforms: (process.env.PLATFORMS || 'discord,x,linkedin')
     .split(',').map((s) => s.trim()).filter(Boolean),
 
   // Adapter routing: platform -> adapter name. Swapping an adapter is a config change only.
   publishers: {
+    discord: process.env.PUBLISHER_DISCORD || 'discord',
     telegram: process.env.PUBLISHER_TELEGRAM || 'telegram',
     x: process.env.PUBLISHER_X || 'mock_x',
     linkedin: process.env.PUBLISHER_LINKEDIN || 'mock_linkedin',
+  },
+
+  discord: {
+    webhookUrl: process.env.DISCORD_WEBHOOK_URL || '',
+    timeoutMs: num(process.env.DISCORD_TIMEOUT_MS, 15000),
   },
 
   telegram: {
