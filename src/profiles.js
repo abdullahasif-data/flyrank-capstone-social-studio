@@ -45,19 +45,6 @@ const profiles = {
       bannedPhrases: [...SPAM_PHRASES, 'wtf', '@everyone', '@here'],
     },
   },
-  telegram: {
-    label: 'Telegram channel post',
-    maxLength: 4096,
-    minHashtags: 0,
-    maxHashtags: 3,
-    tone: {
-      name: 'friendly',
-      maxExclamations: 3,
-      maxEmoji: 5,
-      allowShouting: false,
-      bannedPhrases: [...SPAM_PHRASES, 'wtf'],
-    },
-  },
 };
 
 function getProfile(platform) {

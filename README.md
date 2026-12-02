@@ -3,7 +3,6 @@
 One blog post in → one variant per platform (Discord, X-style, LinkedIn-style) → a human approves
 each variant → a durable scheduler publishes each approved variant **exactly once** through one
 `SocialPublisher` adapter interface. Discord (webhook) is the real free target; X and LinkedIn are mock adapters.
-A Telegram adapter is also included as a second real option.
 
 FlyRank Internship · Backend Track · Capstone. Stack: Node.js 22.13+ · Express · SQLite (built-in `node:sqlite`, no native build step).
 No Redis, no paid services, no AI required (template generator).
@@ -24,8 +23,7 @@ No Redis, no paid services, no AI required (template generator).
                                      |
                                      v   worker: claim with lease -> intent -> publish -> record
               SocialPublisher interface   (routing by config: PUBLISHER_<PLATFORM>=adapter)
-                +-- DiscordPublisher       (real, default)
-                +-- TelegramPublisher      (real, optional)
+                +-- DiscordPublisher       (real)
                 +-- MockXPublisher         (records to mock_posts, preview /mock/mock_x)
                 +-- MockLinkedInPublisher  (records to mock_posts, preview /mock/mock_linkedin)
                                      |
@@ -55,7 +53,7 @@ npm run seed                # ingests sample/post.md and generates 3 draft varia
 
 Or with Docker (optional, needs Docker Desktop running): `docker compose up --build` then `docker compose exec app npm run seed`.
 
-Other commands: `npm test` (17 tests covering every probe) · `npm run demo:crash` (kill-and-restart
+Other commands: `npm test` (14 tests covering every probe) · `npm run demo:crash` (kill-and-restart
 proof, uses its own DB and mocks only) · `npm run worker` (standalone worker; start the API with
 `RUN_WORKER=false` to run them as separate processes).
 
@@ -66,9 +64,6 @@ proof, uses its own DB and mocks only) · `npm run worker` (standalone worker; s
 
 Without a webhook URL the discord adapter fails cleanly ("must be set in .env") and retries with
 backoff; nothing crashes. To run everything on mocks, set `PUBLISHER_DISCORD=mock_x`.
-
-Optional Telegram instead: set `PLATFORMS=telegram,x,linkedin`, `TELEGRAM_BOT_TOKEN` (from @BotFather)
-and `TELEGRAM_CHAT_ID=@your_channel` (bot added as channel admin).
 
 ## Walkthrough (the six acceptance probes)
 
@@ -123,7 +118,7 @@ src/ingest.js        URL / markdown ingest test/               node:test suite
 ```
 
 ## Known limitations
-- **Discord webhooks / Telegram cannot confirm delivery after a crash.** Neither can search past
+- **Discord webhooks cannot confirm delivery after a crash.** A webhook cannot search past
   messages by our idempotency key, so if a
   worker dies *during* the HTTP call (or the call times out), the job goes to `needs_review` instead of
   being re-sent. An operator checks the channel and calls

@@ -12,10 +12,9 @@ function makeConfig(overrides = {}) {
   return {
     ...baseConfig,
     baseUrl: 'http://localhost:0',
-    platforms: ['discord', 'telegram', 'x', 'linkedin'],
-    publishers: { discord: 'mock_x', telegram: 'mock_x', x: 'mock_x', linkedin: 'mock_linkedin', ...(overrides.publishers || {}) },
+    platforms: ['discord', 'x', 'linkedin'],
+    publishers: { discord: 'mock_x', x: 'mock_x', linkedin: 'mock_linkedin', ...(overrides.publishers || {}) },
     discord: { webhookUrl: '', timeoutMs: 500, ...(overrides.discord || {}) },
-    telegram: { token: 'TEST', chatId: '@test_channel', apiBase: 'http://127.0.0.1:1', timeoutMs: 500, ...(overrides.telegram || {}) },
     worker: { ...baseConfig.worker, leaseMs: 60000, maxAttempts: 5, delayBetweenJobsMs: 0, crashAfterSends: 0, ...(overrides.worker || {}) },
   };
 }
@@ -36,30 +35,6 @@ async function startApi(overrides) {
     return { status: res.status, body: json };
   };
   return { db, config, base, call, close: () => new Promise((r) => server.close(r)) };
-}
-
-/** A fake Telegram Bot API. `mode` decides how sendMessage behaves. */
-async function fakeTelegram(mode = 'ok') {
-  const state = { calls: 0, mode };
-  const server = http.createServer((req, res) => {
-    let body = '';
-    req.on('data', (c) => { body += c; });
-    req.on('end', () => {
-      state.calls += 1;
-      if (state.mode === 'hang') return; // never answer -> client timeout
-      res.setHeader('content-type', 'application/json');
-      if (state.mode === 'error400') {
-        res.statusCode = 400;
-        return res.end(JSON.stringify({ ok: false, description: 'Bad Request: chat not found' }));
-      }
-      const { chat_id: chatId, text } = JSON.parse(body);
-      return res.end(JSON.stringify({ ok: true, result: { message_id: 40 + state.calls, text, chat: { id: -1001234567890, username: String(chatId).replace('@', '') } } }));
-    });
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  state.apiBase = `http://127.0.0.1:${server.address().port}`;
-  state.close = () => { server.closeAllConnections?.(); return new Promise((r) => server.close(r)); };
-  return state;
 }
 
 /** A fake Discord webhook (POST executes, GET returns the webhook object). */
@@ -98,4 +73,4 @@ async function approvedSchedule(api, platform = 'x', slot = { slot_at: '2030-01-
   return { post, variant: v, schedule: sched };
 }
 
-module.exports = { SAMPLE, makeConfig, startApi, fakeTelegram, fakeDiscord, approvedSchedule };
+module.exports = { SAMPLE, makeConfig, startApi, fakeDiscord, approvedSchedule };

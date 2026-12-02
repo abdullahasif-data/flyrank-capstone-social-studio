@@ -1,13 +1,11 @@
 'use strict';
 // Adapter registry. This is the ONLY place that knows concrete adapter classes.
 // Business logic asks for "the publisher for platform X" and gets a SocialPublisher.
-const { TelegramPublisher } = require('./TelegramPublisher');
 const { DiscordPublisher } = require('./DiscordPublisher');
 const { MockXPublisher, MockLinkedInPublisher } = require('./MockPublisher');
 
 const factories = {
   discord: ({ config }) => new DiscordPublisher(config.discord),
-  telegram: ({ config }) => new TelegramPublisher(config.telegram),
   mock_x: ({ db, config }) => new MockXPublisher({ db, baseUrl: config.baseUrl }),
   mock_linkedin: ({ db, config }) => new MockLinkedInPublisher({ db, baseUrl: config.baseUrl }),
 };

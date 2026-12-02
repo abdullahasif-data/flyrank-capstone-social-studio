@@ -12,7 +12,7 @@ Honest record of how AI was used on this capstone.
 - The idempotency design: a UNIQUE idempotency key per variant + slot, a `deliveries` ledger,
   an atomic claim with a lease, and a `publish_intents` row written before the adapter call so a
   crash in the middle of a send is detected on restart.
-- A node:test suite with a fake Telegram Bot API server, so the real adapter code path is tested
+- A node:test suite with a fake Discord webhook server, so the real adapter code path is tested
   without a real token.
 - The `demo:crash` script that hard-kills a worker after a send and before the result is recorded.
 
@@ -37,12 +37,12 @@ Honest record of how AI was used on this capstone.
   (Node 22.13+), so there are no native dependencies, and re-ran all tests and the crash demo.
 - I planned Telegram as the real target, but Telegram would not let me create an account (sign-up
   failed on both phone and laptop). The brief also allows a Discord webhook, so a `DiscordPublisher`
-  was added and made the default. Nothing outside the adapter registry, config and profiles changed,
-  which is the adapter seam doing its job. Telegram stays as an optional adapter.
+  was added. Nothing outside the adapter registry, config and profiles changed, which is the
+  adapter seam doing its job. Telegram was then removed completely, since it could not be tested live.
 - A shell heredoc used to write these docs broke on quoting; the files were written directly instead.
 
 ## Decisions I own
 - A SQLite job table instead of BullMQ + Redis: one less service to run, and the job store is durable.
-- At-most-once for Telegram when the outcome is unknown (timeout or crash during the HTTP call):
+- At-most-once for Discord when the outcome is unknown (timeout or crash during the HTTP call):
   the job is parked as `needs_review` instead of risking a duplicate post. Documented in README.
 - Template-based generation, no AI model: the brief grades enforcement, not copywriting.

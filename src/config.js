@@ -15,7 +15,6 @@ const config = {
   // Adapter routing: platform -> adapter name. Swapping an adapter is a config change only.
   publishers: {
     discord: process.env.PUBLISHER_DISCORD || 'discord',
-    telegram: process.env.PUBLISHER_TELEGRAM || 'telegram',
     x: process.env.PUBLISHER_X || 'mock_x',
     linkedin: process.env.PUBLISHER_LINKEDIN || 'mock_linkedin',
   },
@@ -23,13 +22,6 @@ const config = {
   discord: {
     webhookUrl: process.env.DISCORD_WEBHOOK_URL || '',
     timeoutMs: num(process.env.DISCORD_TIMEOUT_MS, 15000),
-  },
-
-  telegram: {
-    token: process.env.TELEGRAM_BOT_TOKEN || '',
-    chatId: process.env.TELEGRAM_CHAT_ID || '',
-    apiBase: process.env.TELEGRAM_API_BASE || 'https://api.telegram.org',
-    timeoutMs: num(process.env.TELEGRAM_TIMEOUT_MS, 15000),
   },
 
   worker: {

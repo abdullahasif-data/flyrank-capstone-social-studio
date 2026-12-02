@@ -89,12 +89,6 @@ ${summary}${link}
 
 ${tags}`;
   },
-  telegram(post, ctx) {
-    const tags = ctx.keywords.slice(0, 2).map(tag).join(' ');
-    const summary = fit(ctx.sentences.slice(0, 2).join(' ') || ctx.plain, 900);
-    const link = post.source_url ? `\n\nRead more: ${post.source_url}` : '';
-    return `📝 ${post.title}\n\n${summary}${link}\n\n${tags}`;
-  },
 };
 
 /** Generate a candidate text for one platform from a stored post row. */

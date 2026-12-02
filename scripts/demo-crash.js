@@ -22,7 +22,6 @@ const env = {
   ...process.env,
   DB_PATH: dbPath,
   PUBLISHER_DISCORD: 'mock_x', // demo never posts to a real channel
-  PUBLISHER_TELEGRAM: 'mock_x',
   PUBLISHER_X: 'mock_x',
   PUBLISHER_LINKEDIN: 'mock_linkedin',
   WORKER_POLL_MS: '300',

@@ -10,20 +10,17 @@ One proof per Requirements box. All output below is real, captured on Windows 11
 ✔ probe 2: a rule-breaking variant is blocked with an error naming the rule
 ✔ probe 3: scheduling an unapproved variant is refused with 4xx; approved works
 ✔ an unapproved variant never goes out, even if a schedule row exists
-✔ probe 4: real adapter (Telegram) publishes and the record links to the live message
 ✔ idempotent publish: repeated publish-now calls create exactly one post
 ✔ idempotent publish: 5 concurrent attempts on the real adapter send one message
 ✔ probe 5: worker crash after send, before recording -> restart reconciles, zero duplicates
 ✔ mid-batch crash: a restarted worker finishes the remaining jobs once each
-✔ Telegram timeout = unknown outcome -> parked for review, never re-sent automatically
-✔ Telegram definite error (400) -> recorded as failed and retried later with backoff
-✔ probe 6: swapping telegram -> mock_x in config publishes the same campaign via the mock
+✔ Discord timeout = unknown outcome -> parked for review, never re-sent automatically
 ✔ every adapter implements the SocialPublisher interface
 ✔ probe 4 (Discord): real webhook adapter publishes and the record links to the live message
 ✔ Discord: definite error retries later; timeout parks for review without re-sending
 ✔ probe 6 (Discord): swapping discord -> mock_x in config publishes via the mock
-ℹ tests 17
-ℹ pass 17
+ℹ tests 14
+ℹ pass 14
 ℹ fail 0
 ```
 
@@ -65,25 +62,26 @@ Also tested: `an unapproved variant never goes out, even if a schedule row exist
 re-checks the status at publish time and records `refused_not_approved`.
 
 ## 4. Adapter layer — one interface, one real target, two mocks; swap = config only
-Test: `every adapter implements the SocialPublisher interface` (discord, telegram, mock_x, mock_linkedin).
-Test: `probe 6 (Discord): swapping discord -> mock_x in config publishes via the mock` (and the same for telegram).
-Live run (recorded before Discord became the default, using the telegram platform) after restarting with
-`PUBLISHER_TELEGRAM=mock_x`, no code change. The same swap works with `PUBLISHER_DISCORD=mock_x`:
+Test: `every adapter implements the SocialPublisher interface` (discord, mock_x, mock_linkedin).
+Test: `probe 6 (Discord): swapping discord -> mock_x in config publishes via the mock`.
+Live run: first with `PUBLISHER_DISCORD=discord` (no webhook set, so the attempt fails cleanly), then
+restarted with `PUBLISHER_DISCORD=mock_x` — no code change — and the same discord variant publishes via the mock:
 ```
-Adapters: telegram->mock_x, x->mock_x, linkedin->mock_linkedin
-[worker DESKTOP-5DO80A9:23948] schedule 3: published -> http://localhost:3077/mock/mock_x#post-2
+Adapters: discord->discord, x->mock_x, linkedin->mock_linkedin
+[worker DESKTOP-5DO80A9:25464] schedule 1: failed (DISCORD_WEBHOOK_URL must be set in .env)
+
+Adapters: discord->mock_x, x->mock_x, linkedin->mock_linkedin
+$ curl -X POST localhost:3077/api/schedules/2/publish-now
+{"outcome":"published","delivery":{"id":1,"idempotency_key":"0b2b1d70d53d713633faadabee49a6bf","schedule_id":2,"adapter":"mock_x","external_id":"mock_x:1","external_url":"http://localhost:3077/mock/mock_x#post-1",...}}
 
 GET /api/history
-│ id │ schedule │ platform   │ adapter    │ result              │ url                                        │
-│ 5  │ 3        │ 'telegram' │ 'mock_x'   │ 'success'           │ 'http://localhost:3077/mock/mock_x#post-2' │
-│ 4  │ 2        │ 'telegram' │ 'telegram' │ 'failed'            │ null  (before the swap, no token in .env)  │
-│ 3  │ 1        │ 'x'        │ 'mock_x'   │ 'duplicate_skipped' │ 'http://localhost:3077/mock/mock_x#post-1' │
-│ 2  │ 1        │ 'x'        │ 'mock_x'   │ 'duplicate_skipped' │ 'http://localhost:3077/mock/mock_x#post-1' │
-│ 1  │ 1        │ 'x'        │ 'mock_x'   │ 'success'           │ 'http://localhost:3077/mock/mock_x#post-1' │
+│ id │ schedule │ platform  │ adapter   │ result    │ url                                        │
+│ 2  │ 2        │ 'discord' │ 'mock_x'  │ 'success' │ 'http://localhost:3077/mock/mock_x#post-1' │
+│ 1  │ 1        │ 'discord' │ 'discord' │ 'failed'  │ null                                       │
 ```
 Real adapter: test `probe 4 (Discord): real webhook adapter publishes and the record links to the live message`
 runs the real `DiscordPublisher` code against a local fake webhook and asserts the stored link
-`https://discord.com/channels/111/222/9001` (Telegram has the same test with a `https://t.me/...` link).
+`https://discord.com/channels/111/222/9001`.
 
 **Live Discord proof:** _TODO — after setting `DISCORD_WEBHOOK_URL` in `.env`, approve + schedule the
 discord variant and paste the `/history` row and the `https://discord.com/channels/...` link here._
@@ -102,7 +100,7 @@ History for schedule 1: `success`, `duplicate_skipped`, `duplicate_skipped` — 
 ## 6. Durable scheduling — worker restart mid-batch, zero duplicates
 Tests: `probe 5: worker crash after send, before recording -> restart reconciles, zero duplicates`,
 `mid-batch crash: a restarted worker finishes the remaining jobs once each`,
-`Telegram timeout = unknown outcome -> parked for review, never re-sent automatically`,
+`Discord timeout = unknown outcome -> parked for review, never re-sent automatically`,
 `Discord: definite error retries later; timeout parks for review without re-sending`.
 ```
 $ npm run demo:crash
@@ -137,9 +135,9 @@ Schedule 3 was sent by worker #1, which died before recording it. Worker #2 foun
 Table `publish_attempts`; views `GET /api/history` (JSON), `GET /history` (HTML),
 `GET /api/schedules/:id` (per-schedule history + delivery link). Results: `success`,
 `duplicate_skipped`, `failed`, `uncertain`, `refused_not_approved`, `resolved_not_published`.
-Example failed attempt (telegram without a token):
+Example failed attempt (discord without a webhook URL):
 ```
-{"result":"failed","adapter":"telegram","detail":"TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID must be set in .env; retry in 30s"}
+{"result":"failed","adapter":"discord","detail":"DISCORD_WEBHOOK_URL must be set in .env; retry in 30s"}
 ```
 
 ## 8. Secrets clean

@@ -7,7 +7,7 @@
  *  2. If a delivery already exists for the key, nothing is sent again ("duplicate_skipped").
  *  3. A publish_intent row is written right BEFORE the adapter call. If a worker dies after
  *     that, the next worker finds the intent and asks the adapter (lookup) whether the post
- *     went out. If the adapter cannot tell (Telegram), the job is parked as needs_review
+ *     went out. If the adapter cannot tell (Discord webhook), the job is parked as needs_review
  *     instead of being re-sent: we prefer "at most once" over a duplicate post.
  *  4. Success = one transaction: delivery row + schedule done + variant published + history.
  */

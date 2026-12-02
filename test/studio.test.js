@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
-const { SAMPLE, startApi, fakeTelegram, fakeDiscord, approvedSchedule } = require('./helpers');
+const { SAMPLE, startApi, fakeDiscord, approvedSchedule } = require('./helpers');
 const { publishSchedule } = require('../src/publish');
 const { runOnce } = require('../src/worker');
 const { validateVariant } = require('../src/validate');
@@ -21,13 +21,13 @@ test('probe 1: ingest a post -> one valid variant per configured platform', asyn
     const gen = await api.call('POST', `/api/posts/${post.body.id}/generate`, {});
     assert.equal(gen.status, 201);
     assert.deepEqual(gen.body.blocked, []);
-    assert.deepEqual(gen.body.variants.map((v) => v.platform).sort(), ['discord', 'linkedin', 'telegram', 'x']);
+    assert.deepEqual(gen.body.variants.map((v) => v.platform).sort(), ['discord', 'linkedin', 'x']);
     for (const v of gen.body.variants) {
       assert.equal(v.status, 'draft');
       assert.ok(validateVariant(v.platform, v.text).ok, `${v.platform} variant must pass its profile`);
     }
     const texts = new Set(gen.body.variants.map((v) => v.text));
-    assert.equal(texts.size, 4, 'variants differ per platform');
+    assert.equal(texts.size, 3, 'variants differ per platform');
   } finally { await api.close(); }
 });
 
@@ -60,7 +60,7 @@ test('probe 2: a rule-breaking variant is blocked with an error naming the rule'
       ['x', 'No hashtags at all here', 'x.min_hashtags'],
       ['x', 'Great news!!! #launch', 'x.tone.max_exclamations'],
       ['linkedin', `${'Professional update about our release. '.repeat(8)} lol #a #b #c`, 'linkedin.tone.banned_phrase'],
-      ['telegram', 'This is MASSIVE news for everyone', 'telegram.tone.no_shouting'],
+      ['discord', 'This is MASSIVE news for everyone', 'discord.tone.no_shouting'],
     ];
     for (const [platform, text, rule] of cases) {
       const r = await api.call('POST', '/api/variants', { post_id: post.id, platform, text });
@@ -116,21 +116,6 @@ test('an unapproved variant never goes out, even if a schedule row exists', asyn
   } finally { await api.close(); }
 });
 
-test('probe 4: real adapter (Telegram) publishes and the record links to the live message', async () => {
-  const tg = await fakeTelegram('ok');
-  const api = await startApi({ publishers: { telegram: 'telegram' }, telegram: { apiBase: tg.apiBase, chatId: '@my_channel' } });
-  try {
-    const { schedule } = await approvedSchedule(api, 'telegram', { in_minutes: -1 });
-    const results = await runOnce(api.db, api.config, { workerId: 'test' });
-    assert.equal(results[0].outcome, 'published');
-    assert.equal(tg.calls, 1);
-    const detail = (await api.call('GET', `/api/schedules/${schedule.id}`)).body;
-    assert.equal(detail.status, 'done');
-    assert.equal(detail.delivery.external_url, 'https://t.me/my_channel/41');
-    assert.equal(detail.history[0].result, 'success');
-  } finally { await api.close(); await tg.close(); }
-});
-
 test('idempotent publish: repeated publish-now calls create exactly one post', async () => {
   const api = await startApi();
   try {
@@ -147,14 +132,14 @@ test('idempotent publish: repeated publish-now calls create exactly one post', a
 });
 
 test('idempotent publish: 5 concurrent attempts on the real adapter send one message', async () => {
-  const tg = await fakeTelegram('ok');
-  const api = await startApi({ publishers: { telegram: 'telegram' }, telegram: { apiBase: tg.apiBase } });
+  const dc = await fakeDiscord('ok');
+  const api = await startApi({ publishers: { discord: 'discord' }, discord: { webhookUrl: dc.webhookUrl } });
   try {
-    const { schedule } = await approvedSchedule(api, 'telegram');
+    const { schedule } = await approvedSchedule(api, 'discord');
     await Promise.all(Array.from({ length: 5 }, (_, i) => publishSchedule(api.db, api.config, schedule.id, { workerId: `w${i}` })));
-    assert.equal(tg.calls, 1);
+    assert.equal(dc.calls, 1);
     assert.equal(successes(api.db, schedule.id), 1);
-  } finally { await api.close(); await tg.close(); }
+  } finally { await api.close(); await dc.close(); }
 });
 
 test('probe 5: worker crash after send, before recording -> restart reconciles, zero duplicates', async () => {
@@ -194,54 +179,23 @@ test('mid-batch crash: a restarted worker finishes the remaining jobs once each'
   } finally { await api.close(); }
 });
 
-test('Telegram timeout = unknown outcome -> parked for review, never re-sent automatically', async () => {
-  const tg = await fakeTelegram('hang');
-  const api = await startApi({ publishers: { telegram: 'telegram' }, telegram: { apiBase: tg.apiBase, timeoutMs: 200 }, worker: { leaseMs: 10 } });
+test('Discord timeout = unknown outcome -> parked for review, never re-sent automatically', async () => {
+  const dc = await fakeDiscord('hang');
+  const api = await startApi({ publishers: { discord: 'discord' }, discord: { webhookUrl: dc.webhookUrl, timeoutMs: 200 }, worker: { leaseMs: 10 } });
   try {
-    const { schedule } = await approvedSchedule(api, 'telegram', { in_minutes: -1 });
+    const { schedule } = await approvedSchedule(api, 'discord', { in_minutes: -1 });
     const r = await runOnce(api.db, api.config, { workerId: 'w1' });
     assert.equal(r[0].outcome, 'needs_review');
     await new Promise((res) => setTimeout(res, 30));
     assert.equal((await runOnce(api.db, api.config, { workerId: 'w2' })).length, 0);
     assert.equal((await api.call('POST', `/api/schedules/${schedule.id}/publish-now`)).body.outcome, 'not_claimable');
-    assert.equal(tg.calls, 1, 'sent at most once');
+    assert.equal(dc.calls, 1, 'sent at most once');
     // Operator checks the channel and confirms it was not posted -> re-queued and sent.
-    tg.mode = 'ok';
+    dc.mode = 'ok';
     assert.equal((await api.call('POST', `/api/schedules/${schedule.id}/resolve`, { outcome: 'not_published' })).body.status, 'pending');
     assert.equal((await runOnce(api.db, api.config, { workerId: 'w3' }))[0].outcome, 'published');
     assert.equal(successes(api.db, schedule.id), 1);
-  } finally { await api.close(); await tg.close(); }
-});
-
-test('Telegram definite error (400) -> recorded as failed and retried later with backoff', async () => {
-  const tg = await fakeTelegram('error400');
-  const api = await startApi({ publishers: { telegram: 'telegram' }, telegram: { apiBase: tg.apiBase } });
-  try {
-    const { schedule } = await approvedSchedule(api, 'telegram', { in_minutes: -1 });
-    const r = await runOnce(api.db, api.config, { workerId: 'w1' });
-    assert.equal(r[0].outcome, 'failed');
-    const s = api.db.prepare('SELECT * FROM schedules WHERE id = ?').get(schedule.id);
-    assert.equal(s.status, 'pending');
-    assert.ok(s.run_at > new Date().toISOString(), 'retry is in the future');
-    assert.match(s.last_error, /chat not found/);
-  } finally { await api.close(); await tg.close(); }
-});
-
-test('probe 6: swapping telegram -> mock_x in config publishes the same campaign via the mock', async () => {
-  const tg = await fakeTelegram('ok');
-  const api = await startApi({ publishers: { telegram: 'telegram' }, telegram: { apiBase: tg.apiBase } });
-  try {
-    const { post } = await approvedSchedule(api, 'telegram', { slot_at: '2030-01-01T10:00:00Z' });
-    // Config change only: no code outside the adapter registry is touched.
-    api.config.publishers.telegram = 'mock_x';
-    const v = (await api.call('GET', `/api/posts/${post.id}/variants`)).body.find((x) => x.platform === 'telegram');
-    const s = (await api.call('POST', `/api/variants/${v.id}/schedule`, { slot_at: '2030-01-02T10:00:00Z' })).body.schedule;
-    const r = (await api.call('POST', `/api/schedules/${s.id}/publish-now`)).body;
-    assert.equal(r.outcome, 'published');
-    assert.equal(r.delivery.adapter, 'mock_x');
-    assert.equal(tg.calls, 0, 'the real channel was not called');
-    assert.equal(mockPosts(api.db, s.idempotency_key), 1);
-  } finally { await api.close(); await tg.close(); }
+  } finally { await api.close(); await dc.close(); }
 });
 
 test('every adapter implements the SocialPublisher interface', () => {
