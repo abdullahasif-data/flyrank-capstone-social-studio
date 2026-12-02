@@ -83,8 +83,16 @@ Real adapter: test `probe 4 (Discord): real webhook adapter publishes and the re
 runs the real `DiscordPublisher` code against a local fake webhook and asserts the stored link
 `https://discord.com/channels/111/222/9001`.
 
-**Live Discord proof:** _TODO — after setting `DISCORD_WEBHOOK_URL` in `.env`, approve + schedule the
-discord variant and paste the `/history` row and the `https://discord.com/channels/...` link here._
+**Live Discord proof (probe 4):** seeded, approved variant 1 (discord), scheduled it 2 minutes out
+(`{"in_minutes":2}`). The worker published it to my own Discord server when the slot came due:
+```
+$ curl http://localhost:3000/api/history
+[{"id":1,"created_at":"2026-12-02T18:27:52.232Z","result":"success","adapter":"discord",
+  "external_url":"https://discord.com/channels/1577748293721788476/1577748294342418594/1577753174302003412",
+  "schedule_id":1,"slot_at":"2026-12-02T18:27:48.000Z","schedule_status":"done",
+  "idempotency_key":"0bfd8c6974109ad149aabec943580bfa","variant_id":1,"platform":"discord","post_id":1}]
+```
+The publish record links to the live message (the server is private, so the link opens for members).
 
 ## 5. Idempotent publish — same variant + slot never posts twice
 Tests: `idempotent publish: repeated publish-now calls create exactly one post`,
